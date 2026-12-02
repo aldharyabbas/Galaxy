@@ -1,0 +1,71 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Stores pilot progression, coin wallet, weapon upgrade levels, and high score metrics.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Pilot display name."
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Total coins available to spend on weapon upgrades."
+        },
+        "fireRateLevel": {
+          "type": "integer",
+          "description": "Weapon fire rate upgrade level (1 to 15)."
+        },
+        "damageLevel": {
+          "type": "integer",
+          "description": "Weapon damage power upgrade level (1 to 15)."
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Highest combat score achieved by the player."
+        },
+        "highestWave": {
+          "type": "integer",
+          "description": "Highest enemy wave reached by the player."
+        },
+        "totalEnemiesDestroyed": {
+          "type": "integer",
+          "description": "Cumulative count of enemy ships destroyed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "coins",
+        "fireRateLevel",
+        "damageLevel",
+        "highScore",
+        "highestWave",
+        "totalEnemiesDestroyed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "PlayerProfile",
+      "description": "Per-user pilot profile holding coins, weapon upgrades, and high scores."
+    }
+  }
+}

@@ -1,0 +1,133 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.coins is int && data.coins >= 0 && data.coins <= 100000000 &&
+             data.fireRateLevel is int && data.fireRateLevel >= 1 && data.fireRateLevel <= 15 &&
+             data.damageLevel is int && data.damageLevel >= 1 && data.damageLevel <= 15 &&
+             data.highScore is int && data.highScore >= 0 && data.highScore <= 1000000000 &&
+             data.highestWave is int && data.highestWave >= 1 && data.highestWave <= 10000 &&
+             data.totalEnemiesDestroyed is int && data.totalEnemiesDestroyed >= 0 && data.totalEnemiesDestroyed <= 100000000;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'displayName',
+                         'coins',
+                         'fireRateLevel',
+                         'damageLevel',
+                         'highScore',
+                         'highestWave',
+                         'totalEnemiesDestroyed',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'displayName',
+                         'coins',
+                         'fireRateLevel',
+                         'damageLevel',
+                         'highScore',
+                         'highestWave',
+                         'totalEnemiesDestroyed',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidPlayerProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidPlayerProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       (
+                         // Action 1: Record battle run rewards (earned coins, high score, wave, kills)
+                         (
+                           incoming().coins >= existing().coins &&
+                           incoming().fireRateLevel == existing().fireRateLevel &&
+                           incoming().damageLevel == existing().damageLevel &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'coins',
+                             'highScore',
+                             'highestWave',
+                             'totalEnemiesDestroyed',
+                             'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: Upgrade Fire Rate (spend coins, increment fireRateLevel by 1)
+                         (
+                           incoming().coins < existing().coins &&
+                           incoming().fireRateLevel == existing().fireRateLevel + 1 &&
+                           incoming().damageLevel == existing().damageLevel &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'coins',
+                             'fireRateLevel',
+                             'updatedAt'
+                           ])
+                         ) ||
+                         // Action 3: Upgrade Damage Power (spend coins, increment damageLevel by 1)
+                         (
+                           incoming().coins < existing().coins &&
+                           incoming().damageLevel == existing().damageLevel + 1 &&
+                           incoming().fireRateLevel == existing().fireRateLevel &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'coins',
+                             'damageLevel',
+                             'updatedAt'
+                           ])
+                         ) ||
+                         // Action 4: Update pilot display name
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'displayName',
+                             'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "حارس المجرة",
+  "description": "لعبة مركبة فضائية مقاتلة بمؤثرات بصرية متوهجة، موجات أعداء متصاعدة الصعوبة، ونظام ترقية للأسلحة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
